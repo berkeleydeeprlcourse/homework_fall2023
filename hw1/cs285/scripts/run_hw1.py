@@ -132,7 +132,12 @@ def run_training_loop(params):
             # TODO: collect `params['batch_size']` transitions
             # HINT: use utils.sample_trajectories
             # TODO: implement missing parts of utils.sample_trajectory
-            paths, envsteps_this_batch = TODO
+            paths, envsteps_this_batch = utils.sample_trajectories(
+                env,
+                actor,
+                params['batch_size'],
+                params['ep_len']
+            )
 
             # relabel the collected obs with actions from a provided expert policy
             if params['do_dagger']:
@@ -141,7 +146,14 @@ def run_training_loop(params):
                 # TODO: relabel collected obsevations (from our policy) with labels from expert policy
                 # HINT: query the policy (using the get_action function) with paths[i]["observation"]
                 # and replace paths[i]["action"] with these expert labels
-                paths = TODO
+                #paths = TODO
+                for path in paths:
+                    # 获取该轨迹中的所有观测数据
+                    observations = path["observation"]
+                    # 使用专家策略根据这些观测数据生成“正确的”动作标签
+                    expert_actions = expert_policy.get_action(observations)
+                    # 将原始轨迹中的动作替换为专家动作
+                    path["action"] = expert_actions
 
         total_envsteps += envsteps_this_batch
         # add collected data to replay buffer
@@ -157,8 +169,11 @@ def run_training_loop(params):
           # HINT2: use np.random.permutation to sample random indices
           # HINT3: return corresponding data points from each array (i.e., not different indices from each array)
           # for imitation learning, we only need observations and actions.  
-          ob_batch, ac_batch = TODO
-
+          #ob_batch, ac_batch = TODO
+          indices = np.random.permutation(len(replay_buffer))[:params['train_batch_size']]
+          
+          ob_batch = ptu.from_numpy(replay_buffer.obs[indices])
+          ac_batch = ptu.from_numpy(replay_buffer.acs[indices])  
           # use the sampled data to train an agent
           train_log = actor.update(ob_batch, ac_batch)
           training_logs.append(train_log)

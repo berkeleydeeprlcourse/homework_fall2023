@@ -129,7 +129,12 @@ class MLPPolicySL(BasePolicy, nn.Module, metaclass=abc.ABCMeta):
         # through it. For example, you can return a torch.FloatTensor. You can also
         # return more flexible objects, such as a
         # `torch.distributions.Distribution` object. It's up to you!
-        raise NotImplementedError
+        mean = self.mean_net(observation)
+
+        log_std = self.logstd
+        std = torch.exp(log_std)
+        action_distribution =distributions.Normal(mean,std)
+        return action_distribution
 
     def update(self, observations, actions):
         """
@@ -141,8 +146,32 @@ class MLPPolicySL(BasePolicy, nn.Module, metaclass=abc.ABCMeta):
             dict: 'Training Loss': supervised learning loss
         """
         # TODO: update the policy and return the loss
-        loss = TODO
+        action_distribution = self.forward(observations)
+        log_prob = action_distribution.log_prob(actions).sum(axis=-1)
+
+        loss = -log_prob.mean()
+
+        #执行反向传播和优化
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
         return {
             # You can add extra logging information here, but keep this line
             'Training Loss': ptu.to_numpy(loss),
         }
+    
+    def get_action(self, obs: np.ndarray) -> np.ndarray:
+        """
+        根据观测获取动作。
+        """
+        # 首先，将Numpy观测数组转换为PyTorch张量
+        observation = ptu.from_numpy(obs.astype(np.float32))
+
+        # 调用forward方法，得到动作的概率分布
+        action_distribution = self.forward(observation)
+
+        # 从分布中采样一个动作
+        action = action_distribution.sample()
+
+        # 将动作张量转换回Numpy数组，并返回
+        return ptu.to_numpy(action)
